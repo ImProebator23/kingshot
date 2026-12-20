@@ -6,6 +6,7 @@ window.BUILDING_TYPES = [
   { id: 'archery',       name: 'Стрельбище',       icon: '🏹', maxLevel: 30, time: 80,   costMul: 0.7,  powerPerLevel: 50,  requires: [{ id: 'cityCenter', levelOffset: -1 }] },
   { id: 'stable',        name: 'Конюшня',          icon: '🐎', maxLevel: 30, time: 80,   costMul: 0.7,  powerPerLevel: 50,  requires: [{ id: 'cityCenter', levelOffset: -1 }] },
   { id: 'commandCenter', name: 'Командный центр',  icon: '🎯', maxLevel: 30, time: 100,  costMul: 0.9,  powerPerLevel: 70,  requires: [{ id: 'cityCenter', levelOffset: -1 }] },
+  { id: 'warAcademy',    name: 'Военная академия', icon: '🎖️', maxLevel: 30, time: 120,  costMul: 1.0,  powerPerLevel: 90,  requires: [{ id: 'cityCenter', levelOffset: 0 }] },
   { id: 'lumberMill',    name: 'Лесопилка',        icon: '🪵', maxLevel: 30, time: 60,   costMul: 0.5,  powerPerLevel: 30  },
   { id: 'quarry',        name: 'Каменоломня',      icon: '🪨', maxLevel: 30, time: 60,   costMul: 0.5,  powerPerLevel: 30  },
   { id: 'ironMine',      name: 'Рудник',           icon: '⛏️', maxLevel: 30, time: 60,   costMul: 0.5,  powerPerLevel: 30  },
@@ -36,33 +37,57 @@ window.buildingTime = function(building, level) {
   return Math.floor(building.time * Math.pow(1.18, level - 1));
 };
 
+// Затраты аурума на ОДИН ЭТАП (stage 1..50). С 6-го уровня аурума (stage 26+) нужен закалённый аурум.
 window.aurumStageCost = function(building, stage) {
-  const mul = Math.pow(1.15, stage - 1) * building.costMul;
+  const aurumLevel = Math.ceil(stage / 5);
+  const baseAurum = Math.floor(50 * Math.pow(1.18, stage - 1) * building.costMul);
   return {
-    aurum: Math.floor(50 * mul),
-    hardenedAurum: stage > 10 ? Math.floor(5 * Math.pow(1.12, stage - 11)) : 0
+    aurum: baseAurum,
+    hardenedAurum: aurumLevel >= 6 ? Math.max(1, Math.floor(baseAurum * 0.08)) : 0
   };
 };
 
+// ---------- ВОЙСКА ----------
 window.TROOP_TYPES = {
   infantry: { name: 'Пехота',   icon: '🛡️', building: 'barracks', timePer: 3, costPer: { food: 10, wood: 5, iron: 3, gold: 1 } },
   archer:   { name: 'Лучники',  icon: '🏹', building: 'archery',  timePer: 3, costPer: { food: 10, wood: 5, iron: 3, gold: 1 } },
   cavalry:  { name: 'Конница',  icon: '🐎', building: 'stable',   timePer: 5, costPer: { food: 15, wood: 8, iron: 5, gold: 2 } }
 };
 
-window.troopTier = function(level) {
-  if (level >= 28) return 10;
+window.troopTier = function(level, aurumStage = 0) {
+  if (level >= 28) {
+    return aurumStage >= 5 ? 11 : 10;
+  }
   return Math.max(1, Math.floor((level - 1) / 3) + 1);
 };
 
-window.troopCapacity = function(level) {
-  return Math.floor(100 * level * (1 + (troopTier(level) - 1) * 0.15));
+window.troopCapacity = function(level, aurumStage = 0) {
+  const base = Math.floor(100 * level * (1 + (troopTier(level, aurumStage) - 1) * 0.15));
+  return base + aurumStage * 200;
 };
 
-window.hospitalCapacity = function(level) {
-  return Math.floor(200 * level * (1 + (level - 1) * 0.05));
+window.hospitalCapacity = function(level, aurumStage = 0) {
+  return Math.floor(200 * level * (1 + (level - 1) * 0.05)) + aurumStage * 300;
 };
 
-window.marchCapacity = function(level) {
-  return Math.floor(1000 * level);
+window.marchCapacity = function(level, aurumStage = 0) {
+  return Math.floor(1000 * level) + aurumStage * 1000;
+};
+
+// ---------- ТИГЕЛЬ АУРУМА ----------
+window.CRUCIBLE = {
+  maxDailyExchanges: function(level) { return Math.min(8, 5 + Math.floor(level / 10)); },
+  maxWeeklySuper: function(level) { return level >= 28 ? 100 : 50; },
+  exchangeResources: function(level) {
+    const amount = Math.floor(5000 * level);
+    return { food: amount, wood: amount, stone: amount, iron: amount };
+  },
+  exchangeReward: function(level) { return Math.max(1, Math.floor(level / 6)); },
+  superCostTable: [
+    { from: 1,  to: 20,  aurum: 20,  hardened: [1,3] },
+    { from: 21, to: 40,  aurum: 50,  hardened: [2,3] },
+    { from: 41, to: 60,  aurum: 100, hardened: [3,6] },
+    { from: 61, to: 80,  aurum: 130, hardened: [3,9] },
+    { from: 81, to: 100, aurum: 160, hardened: [3,12] }
+  ]
 };
