@@ -36,6 +36,8 @@
     <div class="res" data-res="iron">⛏️<span id="res-iron">0</span></div>
     <div class="res" data-res="gold">🪙<span id="res-gold">0</span></div>
     <div class="res" data-res="aurum">✨<span id="res-aurum">0</span></div>
+    <div class="res" data-res="hardenedAurum">💎<span id="res-hardenedAurum">0</span></div>
+    <div class="res" data-res="aurumDust">🌫️<span id="res-aurumDust">0</span></div>
   </section>
 
   <main id="content">
@@ -77,6 +79,8 @@
           <input type="number" id="admIron" placeholder="Железо">
           <input type="number" id="admGold" placeholder="Золото">
           <input type="number" id="admAurum" placeholder="Аурум">
+          <input type="number" id="admHardened" placeholder="Закалённый аурум">
+          <input type="number" id="admDust" placeholder="Аурумная пыль">
           <button id="admAddRes">Добавить</button>
         </div>
         <div class="admin-group">
@@ -87,6 +91,15 @@
         <div class="admin-group">
           <label>Ускорить все таймеры:</label>
           <button id="admSpeedUp">Ускорить</button>
+        </div>
+        <div class="admin-group">
+          <label>Здания → 30 ур.:</label>
+          <button id="admMaxAllBuildings">Все на 30</button>
+        </div>
+        <div class="admin-group">
+          <label>Аурум-этапы (1–50):</label>
+          <input type="number" id="admAurumStagesInput" min="1" max="50" value="5">
+          <button id="admAurumStages">Установить</button>
         </div>
         <div class="admin-group">
           <label>Фрагменты героев:</label>
