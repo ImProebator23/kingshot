@@ -25,13 +25,18 @@ window.Admin = {
     });
 
     document.getElementById('admAddRes').addEventListener('click', () => {
-      const map = { food:'admFood', wood:'admWood', stone:'admStone', iron:'admIron', gold:'admGold', aurum:'admAurum' };
+      const map = {
+        food:'admFood', wood:'admWood', stone:'admStone', iron:'admIron',
+        gold:'admGold', aurum:'admAurum', hardenedAurum:'admHardened', aurumDust:'admDust'
+      };
       let added = false;
       Object.entries(map).forEach(([key, inputId]) => {
-        const val = parseInt(document.getElementById(inputId).value) || 0;
+        const el = document.getElementById(inputId);
+        if (!el) return;
+        const val = parseInt(el.value) || 0;
         if (val) {
           Game.addResource(key, val);
-          document.getElementById(inputId).value = '';
+          el.value = '';
           added = true;
         }
       });
@@ -68,6 +73,27 @@ window.Admin = {
       GOV_EQUIPMENT_SLOTS.forEach(s => Game.setGovernorEquipment(s.id, 4, 1));
       UI.renderAll();
       UI.toast('Снаряжение губернатора: Золотой T1', true);
+    });
+
+    document.getElementById('admMaxAllBuildings').addEventListener('click', () => {
+      BUILDING_TYPES.forEach(type => {
+        const b = Game.getBuilding(type.id);
+        if (b) { b.level = type.maxLevel; }
+      });
+      markDirty(); UI.renderAll();
+      UI.toast('Все здания → 30 ур.', true);
+    });
+
+    document.getElementById('admAurumStages').addEventListener('click', () => {
+      const stage = parseInt(document.getElementById('admAurumStagesInput').value) || 5;
+      BUILDING_TYPES.forEach(type => {
+        const b = Game.getBuilding(type.id);
+        if (b && b.level >= type.maxLevel) {
+          b.aurumStage = Math.min(AURUM_MAX_STAGES, Math.max(b.aurumStage, stage));
+        }
+      });
+      markDirty(); UI.renderAll();
+      UI.toast('Аурум-этапы установлены: ' + stage, true);
     });
 
     document.getElementById('admReset').addEventListener('click', () => {
