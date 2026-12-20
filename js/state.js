@@ -1,5 +1,5 @@
 window.GameState = {
-  playerId: null,      // логин игрока
+  playerId: null,
   data: null,
   dirty: false,
   saveTimer: null
@@ -17,7 +17,8 @@ window.createDefaultPlayer = function() {
       iron: 2000,
       gold: 1000,
       aurum: 0,
-      hardenedAurum: 0
+      hardenedAurum: 0,
+      aurumDust: 0
     },
     buildings: {},
     troops: { infantry: 0, archer: 0, cavalry: 0 },
@@ -25,6 +26,13 @@ window.createDefaultPlayer = function() {
     troopsQueue: [],
     heroes: {},
     governorEquipment: {},
+    crucible: {
+      dailyExchangesUsed: 0,
+      weeklySuperUsed: 0,
+      lastDailyReset: 0,
+      lastWeeklyReset: 0,
+      firstSuperDiscountUsed: false
+    },
     lastTick: Date.now()
   };
 };
@@ -49,6 +57,7 @@ window.initState = function(saved) {
     GameState.data.wounded = Object.assign(def.wounded, saved.wounded || {});
     GameState.data.heroes = Object.assign(def.heroes, saved.heroes || {});
     GameState.data.governorEquipment = Object.assign(def.governorEquipment, saved.governorEquipment || {});
+    GameState.data.crucible = Object.assign(def.crucible, saved.crucible || {});
     if (!GameState.data.buildings) GameState.data.buildings = {};
 
     BUILDING_TYPES.forEach(b => {
