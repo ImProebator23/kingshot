@@ -18,9 +18,7 @@ window.Game = {
     return true;
   },
 
-  getBuilding(id) {
-    return GameState.data.buildings[id];
-  },
+  getBuilding(id) { return GameState.data.buildings[id]; },
 
   isBuildingBusy(id) {
     const b = this.getBuilding(id);
@@ -40,7 +38,9 @@ window.Game = {
   getUpgradeTime(id) {
     const type = BUILDING_TYPES.find(b => b.id === id);
     const b = this.getBuilding(id);
-    if (b.level >= type.maxLevel) return 300 * (b.aurumStage + 1);
+    if (b.level >= type.maxLevel) {
+      return 300 * Math.ceil((b.aurumStage + 1) / 5);
+    }
     return buildingTime(type, b.level);
   },
 
@@ -50,16 +50,20 @@ window.Game = {
     if (!type || !type.requires) return { ok: true };
 
     const targetLevel = b.level >= type.maxLevel ? type.maxLevel : b.level + 1;
+    const isAurumUpgrade = b.level >= type.maxLevel;
 
     for (const req of type.requires) {
       const reqType = BUILDING_TYPES.find(x => x.id === req.id);
       const reqBuilding = this.getBuilding(req.id);
+      if (isAurumUpgrade && req.id === 'embassy' && id === 'cityCenter') {
+        if (reqBuilding.aurumStage < b.aurumStage) {
+          return { ok: false, msg: `Нужно: Посольство Аурум ${b.aurumStage} (сейчас ${reqBuilding.aurumStage})` };
+        }
+        continue;
+      }
       const needLevel = Math.max(1, targetLevel + (req.levelOffset || 0));
       if (reqBuilding.level < needLevel) {
-        return {
-          ok: false,
-          msg: `Нужно: ${reqType.name} до ур. ${needLevel} (сейчас ${reqBuilding.level})`
-        };
+        return { ok: false, msg: `Нужно: ${reqType.name} до ур. ${needLevel} (сейчас ${reqBuilding.level})` };
       }
     }
     return { ok: true };
@@ -118,7 +122,71 @@ window.Game = {
       changed = true;
     }
 
+    if (this.checkCrucibleReset()) changed = true;
     if (changed) markDirty();
+  },
+
+  checkCrucibleReset() {
+    const c = GameState.data.crucible;
+    const now = Date.now();
+    let changed = false;
+    const dayMs = 24 * 3600 * 1000;
+    const weekMs = 7 * dayMs;
+
+    if (!c.lastDailyReset || now - c.lastDailyReset >= dayMs) {
+      c.dailyExchangesUsed = 0;
+      c.firstSuperDiscountUsed = false;
+      c.lastDailyReset = now;
+      changed = true;
+    }
+    if (!c.lastWeeklyReset || now - c.lastWeeklyReset >= weekMs) {
+      c.weeklySuperUsed = 0;
+      c.lastWeeklyReset = now;
+      changed = true;
+    }
+    return changed;
+  },
+
+  crucibleExchange() {
+    this.checkCrucibleReset();
+    const c = GameState.data.crucible;
+    const b = this.getBuilding('aurumCrucible');
+    if (b.level < 5) return { ok: false, msg: 'Тигель: нужен 5 ур.' };
+    const max = CRUCIBLE.maxDailyExchanges(b.level);
+    if (c.dailyExchangesUsed >= max) return { ok: false, msg: `Лимит обменов: ${max}/день` };
+
+    const cost = CRUCIBLE.exchangeResources(b.level);
+    if (!this.canAfford(cost)) return { ok: false, msg: 'Не хватает ресурсов' };
+    this.spend(cost);
+    const reward = CRUCIBLE.exchangeReward(b.level);
+    this.addResource('aurum', reward);
+    c.dailyExchangesUsed += 1;
+    markDirty();
+    return { ok: true, msg: `Получено ${reward} аурума` };
+  },
+
+  crucibleSuperExchange() {
+    this.checkCrucibleReset();
+    const c = GameState.data.crucible;
+    const b = this.getBuilding('aurumCrucible');
+    const cc = this.getBuilding('cityCenter');
+    if (cc.aurumStage < 25) return { ok: false, msg: 'Нужен 6-й уровень аурума (этап 25)' };
+    const max = CRUCIBLE.maxWeeklySuper(b.level);
+    if (c.weeklySuperUsed >= max) return { ok: false, msg: `Лимит суперпереработок: ${max}/нед.` };
+
+    const idx = Math.min(4, Math.floor(c.weeklySuperUsed / 20));
+    const row = CRUCIBLE.superCostTable[idx];
+    const aurumCost = c.firstSuperDiscountUsed ? row.aurum : Math.ceil(row.aurum / 2);
+    if ((GameState.data.resources.aurum || 0) < aurumCost) return { ok: false, msg: `Нужно ${aurumCost} аурума` };
+
+    this.spend({ aurum: aurumCost });
+    const [minH, maxH] = row.hardened;
+    const gain = Math.floor(minH + Math.random() * (maxH - minH + 1));
+    this.addResource('hardenedAurum', gain);
+    c.weeklySuperUsed += 1;
+    c.firstSuperDiscountUsed = true;
+    markDirty();
+    return { ok: true, msg: `Получено ${gain} закалённого аурума` };
   },
 
   computePower() {
@@ -151,7 +219,7 @@ window.Game = {
   getTroopCapacity(type) {
     const bId = TROOP_TYPES[type].building;
     const b = this.getBuilding(bId);
-    return troopCapacity(b.level);
+    return troopCapacity(b.level, b.aurumStage || 0);
   },
 
   getTroopCount(type) {
