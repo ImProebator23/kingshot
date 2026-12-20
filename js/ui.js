@@ -15,7 +15,7 @@ window.UI = {
 
   renderResources() {
     const r = GameState.data.resources;
-    ['food','wood','stone','iron','gold','aurum'].forEach(k => {
+    ['food','wood','stone','iron','gold','aurum','hardenedAurum','aurumDust'].forEach(k => {
       const el = document.getElementById('res-' + k);
       if (el) el.textContent = Game.formatNum(r[k] || 0);
     });
@@ -29,6 +29,7 @@ window.UI = {
     archery:       { x: 80, y: 45 },
     stable:        { x: 20, y: 70 },
     commandCenter: { x: 65, y: 55 },
+    warAcademy:    { x: 35, y: 55 },
     lumberMill:    { x: 80, y: 70 },
     quarry:        { x: 50, y: 55 },
     ironMine:      { x: 50, y: 82 },
@@ -58,7 +59,7 @@ window.UI = {
       if (maxed) iconCls += ' max';
       if (!req.ok && !busy && !maxed) iconCls += ' locked';
 
-      let levelText = isAurum ? `${b.aurumStage}` : `${b.level}`;
+      let levelText = isAurum ? `A${b.aurumStage}` : `${b.level}`;
 
       html += `<div class="city-building" style="left:${pos.x}%;top:${pos.y}%" data-id="${type.id}">`;
       if (busy) {
@@ -109,9 +110,7 @@ window.UI = {
       }).join('');
       html += `<div class="bm-cost">${costHtml}</div>`;
       html += `<div class="bm-time">⏱ Время: ${Game.formatTime(time)}</div>`;
-      if (!req.ok) {
-        html += `<div class="bm-req">🔒 ${req.msg}</div>`;
-      }
+      if (!req.ok) html += `<div class="bm-req">🔒 ${req.msg}</div>`;
       const can = Game.canAfford(cost) && req.ok;
       html += `<button id="bmUpgrade" ${can ? '' : 'disabled style="opacity:.5"'}>Улучшить</button>`;
     }
@@ -141,15 +140,15 @@ window.UI = {
     const cc = Game.getBuilding('commandCenter');
     const hosp = Game.getBuilding('hospital');
     html += `<div class="barracks-info">
-      <div>🎯 Лимит марша: <b>${Game.formatNum(marchCapacity(cc.level))}</b></div>
-      <div>🏥 Вместимость лазарета: <b>${Game.formatNum(hospitalCapacity(hosp.level))}</b></div>
+      <div>🎯 Лимит марша: <b>${Game.formatNum(marchCapacity(cc.level, cc.aurumStage||0))}</b></div>
+      <div>🏥 Вместимость лазарета: <b>${Game.formatNum(hospitalCapacity(hosp.level, hosp.aurumStage||0))}</b></div>
     </div>`;
 
     html += '<div class="barracks-troops">';
     Object.entries(TROOP_TYPES).forEach(([type, info]) => {
       const bId = info.building;
-      const bLevel = Game.getBuilding(bId).level;
-      const tier = troopTier(bLevel);
+      const b = Game.getBuilding(bId);
+      const tier = troopTier(b.level, b.aurumStage||0);
       const cap = Game.getTroopCapacity(type);
       const current = Game.getTroopCount(type);
       const wounded = GameState.data.wounded[type] || 0;
@@ -286,8 +285,67 @@ window.UI = {
     document.getElementById('buildingModal').classList.remove('hidden');
   },
 
+  openCrucibleModal() {
+    const b = Game.getBuilding('aurumCrucible');
+    this.checkCrucibleState();
+    const c = GameState.data.crucible;
+    const maxDay = CRUCIBLE.maxDailyExchanges(b.level);
+    const maxWeek = CRUCIBLE.maxWeeklySuper(b.level);
+    const exCost = CRUCIBLE.exchangeResources(b.level);
+    const exReward = CRUCIBLE.exchangeReward(b.level);
+
+    let html = `<div class="bm-header">
+      <div class="bm-icon">✨</div>
+      <div class="bm-title">
+        <h3>Тигель аурума</h3>
+        <div class="bm-lvl">Уровень ${b.level} · Обмены ${c.dailyExchangesUsed}/${maxDay} · Супер ${c.weeklySuperUsed}/${maxWeek}</div>
+      </div>
+    </div>`;
+
+    html += `<div class="crucible-block">
+      <div class="crucible-title">Обмен ресурсов → Аурум</div>
+      <div class="crucible-cost">${this.resIcon('food')}${Game.formatNum(exCost.food)} ${this.resIcon('wood')}${Game.formatNum(exCost.wood)} ${this.resIcon('stone')}${Game.formatNum(exCost.stone)} ${this.resIcon('iron')}${Game.formatNum(exCost.iron)}</div>
+      <div class="crucible-reward">Награда: ${exReward} ✨ аурума</div>
+      <button id="crucibleExchangeBtn">Обменять</button>
+    </div>`;
+
+    const hasAurum = (GameState.data.resources.aurum || 0);
+    const idx = Math.min(4, Math.floor(c.weeklySuperUsed / 20));
+    const row = CRUCIBLE.superCostTable[idx];
+    const discount = !c.firstSuperDiscountUsed;
+    const costNow = discount ? Math.ceil(row.aurum / 2) : row.aurum;
+
+    html += `<div class="crucible-block">
+      <div class="crucible-title">Суперпереработка → Закалённый аурум</div>
+      <div class="crucible-cost">Цена: ${costNow} ✨ аурума ${discount ? '(-50% первая за день)' : ''}</div>
+      <div class="crucible-reward">Награда: ${row.hardened[0]}–${row.hardened[1]} 💎 закалённого аурума</div>
+      <button id="crucibleSuperBtn" ${hasAurum >= costNow ? '' : 'disabled style="opacity:.5"'}>Суперпереработка</button>
+    </div>`;
+
+    document.getElementById('bmContent').innerHTML = html;
+    document.getElementById('buildingModal').classList.remove('hidden');
+
+    const exBtn = document.getElementById('crucibleExchangeBtn');
+    if (exBtn) exBtn.addEventListener('click', () => {
+      const res = Game.crucibleExchange();
+      this.toast(res.msg, res.ok);
+      this.openCrucibleModal();
+    });
+
+    const supBtn = document.getElementById('crucibleSuperBtn');
+    if (supBtn) supBtn.addEventListener('click', () => {
+      const res = Game.crucibleSuperExchange();
+      this.toast(res.msg, res.ok);
+      this.openCrucibleModal();
+    });
+  },
+
+  checkCrucibleState() {
+    if (window.Game && Game.checkCrucibleReset) Game.checkCrucibleReset();
+  },
+
   resIcon(k) {
-    return { food:'🌾', wood:'🪵', stone:'🪨', iron:'⛏️', gold:'🪙', aurum:'✨', hardenedAurum:'💎' }[k] || k;
+    return { food:'🌾', wood:'🪵', stone:'🪨', iron:'⛏️', gold:'🪙', aurum:'✨', hardenedAurum:'💎', aurumDust:'🌫️' }[k] || k;
   },
 
   toast(msg, ok) {
