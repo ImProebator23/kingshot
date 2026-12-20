@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a1a2e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kingshot">
+<title>Kingshot Private</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="app">
+
+  <header id="topbar">
+    <div class="tb-avatar">👑</div>
+    <div class="tb-info">
+      <div class="tb-name" id="playerName">Губернатор</div>
+      <div class="tb-power">⚔️ <span id="statePower">0</span></div>
+    </div>
+    <div class="tb-right">
+      <div class="tb-vip">VIP <span id="vipLevel">0</span></div>
+      <button id="btnAdmin" class="tb-btn">⚙️</button>
+    </div>
+  </header>
+
+  <section id="resources">
+    <div class="res" data-res="food">🌾<span id="res-food">0</span></div>
+    <div class="res" data-res="wood">🪵<span id="res-wood">0</span></div>
+    <div class="res" data-res="stone">🪨<span id="res-stone">0</span></div>
+    <div class="res" data-res="iron">⛏️<span id="res-iron">0</span></div>
+    <div class="res" data-res="gold">🪙<span id="res-gold">0</span></div>
+    <div class="res" data-res="aurum">✨<span id="res-aurum">0</span></div>
+  </section>
+
+  <main id="content">
+    <div id="tab-city" class="tab-panel active"></div>
+    <div id="tab-barracks" class="tab-panel"></div>
+    <div id="tab-heroes" class="tab-panel"></div>
+    <div id="tab-alliance" class="tab-panel"><div class="placeholder">🛡️ Альянс — следующий этап</div></div>
+    <div id="tab-world" class="tab-panel"><div class="placeholder">🗺️ Карта мира — следующий этап</div></div>
+  </main>
+
+  <nav id="bottom-nav">
+    <button class="nav-btn active" data-tab="city">🏰<span>Город</span></button>
+    <button class="nav-btn" data-tab="barracks">⚔️<span>Казармы</span></button>
+    <button class="nav-btn" data-tab="heroes">🦸<span>Герои</span></button>
+    <button class="nav-btn" data-tab="alliance">🛡️<span>Альянс</span></button>
+    <button class="nav-btn" data-tab="world">🗺️<span>Мир</span></button>
+  </nav>
+
+  <div id="buildingModal" class="modal hidden">
+    <div class="modal-box">
+      <div id="bmContent"></div>
+      <button id="bmClose" class="modal-close">Закрыть</button>
+    </div>
+  </div>
+
+  <div id="adminModal" class="modal hidden">
+    <div class="modal-box">
+      <h2>Админка</h2>
+      <div id="adminLogin">
+        <input type="password" id="adminPass" placeholder="Пароль">
+        <button id="adminLoginBtn">Войти</button>
+      </div>
+      <div id="adminPanel" class="hidden">
+        <div class="admin-group">
+          <label>Ресурсы:</label>
+          <input type="number" id="admFood" placeholder="Еда">
+          <input type="number" id="admWood" placeholder="Дерево">
+          <input type="number" id="admStone" placeholder="Камень">
+          <input type="number" id="admIron" placeholder="Железо">
+          <input type="number" id="admGold" placeholder="Золото">
+          <input type="number" id="admAurum" placeholder="Аурум">
+          <button id="admAddRes">Добавить</button>
+        </div>
+        <div class="admin-group">
+          <label>VIP:</label>
+          <input type="number" id="admVip" min="0" max="20" value="12">
+          <button id="admSetVip">Установить</button>
+        </div>
+        <div class="admin-group">
+          <label>Ускорить все таймеры:</label>
+          <button id="admSpeedUp">Ускорить</button>
+        </div>
+        <div class="admin-group">
+          <label>Фрагменты героев:</label>
+          <input type="number" id="admHeroFragsInput" placeholder="Кол-во">
+          <button id="admHeroFrags">Выдать всем</button>
+        </div>
+        <div class="admin-group">
+          <label>Снаряжение губернатора:</label>
+          <button id="admGovEquip">Золотой T1 всем</button>
+        </div>
+        <div class="admin-group">
+          <label>Сброс:</label>
+          <button id="admReset" style="background:#a33">Сбросить всё</button>
+        </div>
+      </div>
+      <button id="adminClose" class="modal-close">Закрыть</button>
+    </div>
+  </div>
+
+  <div id="authModal" class="modal">
+    <div class="modal-box">
+      <h2>Вход в Kingshot</h2>
+      <input type="text" id="authLogin" placeholder="Логин (латиница, цифры, _)">
+      <input type="password" id="authPass" placeholder="Пароль (8+ символов, буквы и цифры)">
+      <div id="authMsg" style="font-size:13px;margin:6px 0;min-height:18px"></div>
+      <button id="authBtnLogin">Войти</button>
+      <button id="authBtnReg" style="background:#0f3460">Регистрация</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+</div>
+
+<script src="js/firebase-config.js"></script>
+<script src="js/heroes.js"></script>
+<script src="js/buildings.js"></script>
+<script src="js/state.js"></script>
+<script src="js/firebase.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
