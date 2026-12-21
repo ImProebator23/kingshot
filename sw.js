@@ -1,5 +1,4 @@
-const CACHE_NAME = 'kingshot-v4';
-const ASSETS = [
+const CACHE_NAME = 'kingshot-v5'; const ASSETS = [
   './',
   './index.html',
   './manifest.json',
